@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ATFuel Admin Panel</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background:#f4f6f9; margin:0; padding:0;
+    transition: background 0.3s, color 0.3s;
+}
+body.dark-mode { background:#121212; color:#e0e0e0; }
+
+.container {
+    max-width: 900px; margin:40px auto; background:white; padding:30px; border-radius:15px;
+    box-shadow:0 4px 15px rgba(0,0,0,0.2); transition: background 0.3s, color 0.3s;
+}
+body.dark-mode .container { background:#1e1e1e; color:#e0e0e0; }
+
+h2 { text-align:center; color:#007bff; margin-bottom:25px; transition: color 0.3s; }
+
+/* Stats */
+.stats { background:#e9ecef; padding:15px; border-radius:8px; margin-bottom:20px; }
+.stats h3 { color:#007bff; margin-bottom:10px; }
+.stats p { margin:5px 0; font-weight:bold; }
+body.dark-mode .stats { background:#2c2c2c; color:#e0e0e0; }
+
+/* Table */
+table { width:100%; border-collapse: collapse; margin-top:20px; }
+th, td { border:1px solid #ccc; padding:10px; text-align:left; }
+th { background:#007bff; color:white; }
+tr:nth-child(even) { background:#f2f2f2; }
+body.dark-mode th { background:#1a73e8; color:white; }
+body.dark-mode tr:nth-child(even) { background:#2a2a2a; }
+
+/* Buttons */
+button {
+    padding:5px 10px; border:none; border-radius:5px;
+    cursor:pointer; font-weight:bold;
+}
+.update-btn { background:#28a745; color:white; }
+.update-btn:hover { background:#218838; }
+.delete-btn { background:#dc3545; color:white; }
+.delete-btn:hover { background:#c82333; }
+
+/* Responsive */
+@media(max-width:768px){
+    table, thead, tbody, th, td, tr { display:block; }
+    th { position:absolute; top:-9999px; left:-9999px; }
+    tr { margin-bottom:15px; border:1px solid #ccc; border-radius:8px; padding:10px; }
+    td { border:none; position:relative; padding-left:50%; }
+    td:before {
+        position:absolute; top:10px; left:10px; width:45%; white-space:nowrap; font-weight:bold;
+    }
+    td:nth-of-type(1):before { content:"Name"; }
+    td:nth-of-type(2):before { content:"Address"; }
+    td:nth-of-type(3):before { content:"Fuel"; }
+    td:nth-of-type(4):before { content:"Liters"; }
+    td:nth-of-type(5):before { content:"Status"; }
+    td:nth-of-type(6):before { content:"Actions"; }
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🛠️ ATFuel Admin Panel</h2>
+
+    <div class="stats">
+        <h3>📊 Orders Summary</h3>
+        <p>Today: <span id="ordersToday">0</span></p>
+        <p>Tomorrow: <span id="ordersTomorrow">0</span></p>
+        <p>Last Month: <span id="ordersLastMonth">0</span></p>
+        <button onclick="toggleDarkMode()">🌙 Toggle Dark Mode</button>
+    </div>
+
+    <table id="orderTable">
+        <thead>
+            <tr>
+                <th>Name</th>
+                <th>Address</th>
+                <th>Fuel</th>
+                <th>Liters</th>
+                <th>Status</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script>
+const tableBody = document.querySelector("#orderTable tbody");
+
+// Load orders
+function loadOrders(){
+    const orders = JSON.parse(localStorage.getItem("orders")) || [];
+    tableBody.innerHTML="";
+    if(orders.length===0){
+        const row=document.createElement("tr");
+        row.innerHTML=`<td colspan="6" style="text-align:center;">No orders yet</td>`;
+        tableBody.appendChild(row);
+    } else {
+        orders.forEach((order,index)=>{
+            const row=document.createElement("tr");
+            row.innerHTML=`
+                <td>${order.name}</td>
+                <td>${order.address}</td>
+                <td>${order.fuelType}</td>
+                <td>${order.liters}</td>
+                <td>${order.status}</td>
+                <td>
+                    <button class="update-btn" onclick="updateStatus(${index})">Update Status</button>
+                    <button class="delete-btn" onclick="deleteOrder(${index})">Delete</button>
+                </td>
+            `;
+            tableBody.appendChild(row);
+        });
+    }
+    updateStats();
+}
+
+// Update Status
+function updateStatus(index){
+    const orders = JSON.parse(localStorage.getItem("orders")) || [];
+    orders[index].status = orders[index].status==="Pending"?"Completed":"Pending";
+    localStorage.setItem("orders", JSON.stringify(orders));
+    loadOrders();
+}
+
+// Delete order
+function deleteOrder(index){
+    const orders = JSON.parse(localStorage.getItem("orders")) || [];
+    if(confirm("Are you sure to delete this order?")){
+        orders.splice(index,1);
+        localStorage.setItem("orders", JSON.stringify(orders));
+        loadOrders();
+    }
+}
+
+// Update Stats
+function updateStats(){
+    const orders = JSON.parse(localStorage.getItem("orders")) || [];
+    const today = new Date();
+    const todayStr = today.toISOString().split('T')[0];
+
+    const tomorrow = new Date(today);
+    tomorrow.setDate(today.getDate() + 1);
+    const tomorrowStr = tomorrow.toISOString().split('T')[0];
+
+    const firstDayLastMonth = new Date(today.getFullYear(), today.getMonth()-1, 1);
+    const lastDayLastMonth = new Date(today.getFullYear(), today.getMonth(), 0);
+
+    let countToday=0, countTomorrow=0, countLastMonth=0;
+
+    orders.forEach(o=>{
+        if(o.date===todayStr) countToday++;
+        if(o.date===tomorrowStr) countTomorrow++;
+
+        const orderDate = new Date(o.date);
+        if(orderDate >= firstDayLastMonth && orderDate <= lastDayLastMonth) countLastMonth++;
+    });
+
+    document.getElementById("ordersToday").innerText = countToday;
+    document.getElementById("ordersTomorrow").innerText = countTomorrow;
+    document.getElementById("ordersLastMonth").innerText = countLastMonth;
+}
+
+// Dark Mode Toggle
+function toggleDarkMode(){ document.body.classList.toggle("dark-mode"); }
+
+// Initialize
+loadOrders();
+</script>
+
+</body>
+</html>
